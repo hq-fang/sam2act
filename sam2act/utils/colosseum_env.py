@@ -206,10 +206,14 @@ class ColosseumEnvProcess:
     active_task_id = 0
 
     def __init__(self, **kwargs):
+        self._kwargs = kwargs
+        self._start()
+
+    def _start(self):
         context = multiprocessing.get_context("spawn")
         self._conn, child_conn = context.Pipe()
         self._process = context.Process(
-            target=_run_env, args=(child_conn, kwargs), daemon=True
+            target=_run_env, args=(child_conn, self._kwargs), daemon=True
         )
         self._process.start()
         child_conn.close()
@@ -238,6 +242,21 @@ class ColosseumEnvProcess:
         return self._call("launch")
 
     def reset_to_demo(self, i):
+        try:
+            return self._call("reset_to_demo", i)
+        except RuntimeError as error:
+            # With another object size, RLBench sometimes finds no place for the task
+            # after earlier episodes in the same simulator, but does in a new one. A new
+            # simulator starts the samples of the perturbation again, so this is only
+            # done if all episodes have the same sample.
+            if "TaskEnvironmentError" not in str(error) or not self._kwargs.get(
+                "same_sample", True
+            ):
+                raise
+        print(f"Episode {i} could not be placed, trying again in a new simulator")
+        self.shutdown()
+        self._start()
+        self.launch()
         return self._call("reset_to_demo", i)
 
     def step(self, act_result):

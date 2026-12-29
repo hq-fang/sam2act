@@ -75,6 +75,42 @@ def test_a_damaged_file_stops_the_run_before_anything_is_written(tmp_path, monke
     assert (log_dir / "eval_config.yaml").read_text() == "from the first run"
 
 
+@pytest.mark.parametrize(
+    "failures, error, same_sample, starts",
+    [
+        (0, "TaskEnvironmentError", True, 1),
+        (1, "TaskEnvironmentError", True, 2),
+        (2, "TaskEnvironmentError", True, None),
+        (1, "TaskEnvironmentError", False, None),
+        (1, "KeyError", True, None),
+    ],
+)
+def test_an_episode_without_a_place_gets_one_new_simulator(
+    monkeypatch, failures, error, same_sample, starts
+):
+    calls = []
+
+    def call(self, name, *args):
+        calls.append(name)
+        if name == "reset_to_demo" and calls.count(name) <= failures:
+            raise RuntimeError(f"Error in the simulator process:\n{error}: ...")
+        return args
+
+    cls = module.ColosseumEnvProcess
+    monkeypatch.setattr(cls, "_start", lambda self: calls.append("start"))
+    monkeypatch.setattr(cls, "shutdown", lambda self: calls.append("shutdown"))
+    monkeypatch.setattr(cls, "_call", call)
+    env = cls(same_sample=same_sample)
+    env.launch()
+    if starts is None:
+        with pytest.raises(RuntimeError, match=error):
+            env.reset_to_demo(3)
+        return
+    assert env.reset_to_demo(3) == (3,)
+    assert calls.count("start") == calls.count("launch") == starts
+    assert calls.count("shutdown") == starts - 1
+
+
 @pytest.mark.parametrize("fails_at", ["launch", "reset_to_demo"])
 def test_the_simulator_is_shut_down_after_an_error(fails_at):
     calls = []
