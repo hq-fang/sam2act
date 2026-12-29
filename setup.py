@@ -29,7 +29,9 @@ requirements = [
     "iopath",
     "hydra-core==1.3.2",
     "yacs",
-    "pip==23.0"
+    "pip==23.0",
+    # newer versions build the vendored libraries in isolation, without torch and cffi
+    "setuptools<80"
 ]
 
 __version__ = "0.0.1"
