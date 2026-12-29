@@ -177,6 +177,8 @@ torchrun --nproc_per_node="8" --nnodes="1" \
 ```
 In this example, we use 8 H100 GPUs on 1 node. Change the `nproc_per_node` and `nnodes` flags depending on available compute. Note that `bs` in config denotes batch size per GPU, and `lr` will be adjusted by total batch size by default following previous works. Be careful when using different number of GPUs.
 
+The released RLBench checkpoint and the paper use a total batch size of 256 (`bs 8` on 32 GPUs). The command above gives 8 x 8 = 64. To train with the released setting on 8 GPUs, add `bs 32` to `--exp_cfg_opts`. The number of training samples is the same in both cases: `train_iter` is divided by the total batch size.
+
 ### Training SAM2Act on The Colosseum
 [The Colosseum](https://robot-colosseum.github.io/) trains on 100 demonstrations of each of its 20 tasks without any perturbation; the perturbations are only used for evaluation. Download the [training set](https://huggingface.co/datasets/colosseum/colosseum-challenge/tree/main/training_dataset) and unpack it so that the tasks are under `sam2act/sam2act/data_colosseum/train/<task_name>` (from folder `sam2act/sam2act`):
 ```
@@ -200,11 +202,11 @@ The training code selects RLBench or MemoryBench through `data_source`, so no co
 WANDB_MODE="offline" \
 torchrun --nproc_per_node="8" --nnodes="1" \
   train.py \
-  --exp_cfg_opts "data_source memorybench tasks <memorybench_task_name>" \
+  --exp_cfg_opts "data_source memorybench tasks <memorybench_task_name> epochs 10" \
   --exp_cfg_path configs/sam2act.yaml \
   --mvt_cfg_path mvt/configs/sam2act.yaml
 ```
-This overrides the data source and task name in `configs/sam2act.yaml`, allowing the code to run with the expected MemoryBench task. The MemoryBench tasks are `put_block_back`, `rearrange_block`, and `reopen_drawer`. `tasks all` is only expanded for RLBench, so pass the MemoryBench task explicitly. For more instruction on how to override config, see more below. You can also directly change the variables in `configs/sam2act.yaml`.
+This overrides the data source, the task name and the number of epochs in `configs/sam2act.yaml`. The released MemoryBench checkpoints use 10 epochs for this stage; the default of 90 is for RLBench. The MemoryBench tasks are `put_block_back`, `rearrange_block`, and `reopen_drawer`. `tasks all` is not expanded for MemoryBench, so pass the MemoryBench task explicitly. For more instruction on how to override config, see more below. You can also directly change the variables in `configs/sam2act.yaml`.
 
 ### Training SAM2Act+ on MemoryBench
 Make sure that Stage 1 training is done by following previous instruction. Then, to train SAM2Act+ on MemoryBench, use the following command (from folder `sam2act/sam2act`):
