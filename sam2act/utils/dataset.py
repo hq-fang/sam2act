@@ -3,6 +3,7 @@
 # adapted to support loading from disk for faster initialization time
 
 # Adapted from: https://github.com/stepjam/ARM/blob/main/arm/c2farm/launch_utils.py
+import glob
 import os
 import torch
 import pickle
@@ -678,6 +679,35 @@ def _add_keypoints_to_replay_temporal(
     replay.add_final(task, task_replay_storage_folder, **obs_dict_tp1)
 
 
+# seconds without any new file from the building process before a waiting process gives up
+REPLAY_WAIT_TIMEOUT = 600
+
+
+def _wait_for_replay(task_replay_storage_folder):
+    """
+    Wait until another process has finished the replay of a task. Raises an error when
+    the build makes no progress, for example because that process was killed.
+    """
+    parent, name = os.path.split(os.path.normpath(task_replay_storage_folder))
+    pattern = os.path.join(glob.escape(parent), f".{glob.escape(name)}.*")
+    last_state, last_change = None, time.monotonic()
+    while not os.path.exists(task_replay_storage_folder):
+        state = []
+        for folder in sorted(glob.glob(pattern)):
+            try:
+                state.append((folder, os.stat(folder).st_mtime_ns))
+            except FileNotFoundError:
+                pass  # renamed or removed since the listing
+        if state != last_state:
+            last_state, last_change = state, time.monotonic()
+        elif time.monotonic() - last_change > REPLAY_WAIT_TIMEOUT:
+            raise RuntimeError(
+                f"No progress on the replay {task_replay_storage_folder} for "
+                f"{REPLAY_WAIT_TIMEOUT} seconds. The process that builds it may have died."
+            )
+        time.sleep(5)
+
+
 def fill_replay_temporal(
     replay: ReplayBuffer,
     task: str,
@@ -720,8 +750,7 @@ def fill_replay_temporal(
             )
             os.makedirs(build_folder)
         else:
-            while not os.path.exists(task_replay_storage_folder):
-                time.sleep(5)
+            _wait_for_replay(task_replay_storage_folder)
 
     if replay._disk_saving and build_folder is None:
         replay.recover_from_disk(task, task_replay_storage_folder)
