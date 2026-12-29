@@ -21,7 +21,6 @@ except ImportError:
 
 from omegaconf import OmegaConf
 from multiprocessing import Value
-from tensorflow.python.summary.summary_iterator import summary_iterator
 from copy import deepcopy
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
@@ -595,6 +594,22 @@ def get_model_index(filename):
     return index
 
 
+def get_evaluated_tasks(log_dir):
+    """
+    :param log_dir: folder of the eval_results.csv written by eval()
+    :return: set of the tasks that have a result in it
+    """
+    csv_path = os.path.join(log_dir, "eval_results.csv")
+    if not os.path.exists(csv_path):
+        return set()
+    with open(csv_path, "r") as csv_fp:
+        return {
+            row["task"]
+            for row in csv.DictReader(csv_fp)
+            if row["task"] != "average" and row["success rate"]
+        }
+
+
 def _eval(args):
 
     model_paths = []
@@ -603,35 +618,6 @@ def _eval(args):
         model_paths.append(os.path.join(args.model_folder, args.model_name))
     else:
         model_paths.append(None)
-
-    # skipping evaluated models
-    if args.skip:
-        """
-        to_skip: {
-            0: {'light_bulb_in': False, .....}
-            1: {'light_bulb_in': False, .....}
-            .
-            .
-        }
-        """
-        to_skip = {get_model_index(x): {} for x in model_paths}
-
-        filenames = os.listdir(args.eval_log_dir)
-        for filename in filenames:
-            if not filename.startswith("events.out.tfevents."):
-                continue
-            summ = summary_iterator(f"{args.eval_log_dir}/{filename}")
-            # skipping the time log of the summary
-            try:
-                next(summ)
-            except:
-                # moving to the next file
-                continue
-            for cur_summ in summ:
-                cur_task = cur_summ.summary.value[0].tag[5:]
-                cur_step = cur_summ.step
-                if cur_step in to_skip:
-                    to_skip[cur_step][cur_task] = True
 
     # tb = TensorboardManager(args.eval_log_dir)
     for model_path in model_paths:
@@ -675,8 +661,9 @@ def _eval(args):
         tasks_to_eval = resolve_tasks(args.tasks, data_source)
 
         if args.skip:
+            evaluated_tasks = get_evaluated_tasks(agent_eval_log_dir)
             tasks_to_eval = [
-                _task for _task in tasks_to_eval if not to_skip[model_idx].get(_task, False)
+                _task for _task in tasks_to_eval if _task not in evaluated_tasks
             ]
 
             if len(tasks_to_eval) == 0:

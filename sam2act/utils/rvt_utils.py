@@ -229,7 +229,14 @@ def get_eval_parser():
     parser.add_argument("--model-name", type=str, default=None)
     parser.add_argument("--use-input-place-with-mean", action="store_true")
     parser.add_argument("--save-video", action="store_true")
-    parser.add_argument("--skip", action="store_true")
+    parser.add_argument(
+        "--skip",
+        action="store_true",
+        help=(
+            "skip the tasks that already have a result in the eval_results.csv of "
+            "this --log-name; the average is over the tasks evaluated in this run"
+        ),
+    )
 
     return parser
 
