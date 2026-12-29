@@ -105,13 +105,25 @@ def eval_perturbation(agent, env, args):
 
 
 def read_results(path):
+    """:return: success rate for every (task, perturbation) in the results file"""
     if not os.path.exists(path):
         return {}
     with open(path, "r") as fp:
-        return {
-            (row["task"], row["perturbation"]): float(row["success rate"])
-            for row in csv.DictReader(fp)
-        }
+        text = fp.read()
+    rows = list(csv.reader(text.splitlines()))
+    try:
+        # an evaluation that was interrupted while it wrote leaves an incomplete line
+        if not text.endswith("\n") or rows[0] != FIELDS:
+            raise ValueError
+        results = {}
+        for task, perturbation, _, success_rate, _ in rows[1:]:
+            results[(task, perturbation)] = float(success_rate)
+        return results
+    except ValueError:
+        raise ValueError(
+            f"{path} has an incomplete or malformed row. Correct or remove the row (a "
+            "complete file ends with a line break), or use another --log-name."
+        ) from None
 
 
 def summarize(results):
