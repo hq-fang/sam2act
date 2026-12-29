@@ -37,6 +37,16 @@ def test_full_model_builds_without_weights(name):
     cfg.sam2_ckpt = None
     model = MVT_SAM2(renderer_device="cuda:0", rank=0, **cfg)
     trainable = {n for n, p in model.named_parameters() if p.requires_grad}
-    assert trainable
-    if cfg.use_memory:  # stage two trains the memory parts and the first upsampling layer only
-        assert all("sam" in n or "up0" in n for n in trainable)
+    sam2 = {n for n in trainable if n.startswith("sam2.")}
+    if cfg.use_memory:
+        # stage two: SAM2 without its image encoder, and the upsampling layer of the first MVT
+        assert not any("image_encoder" in n for n in trainable)
+        assert any("memory_attention" in n for n in sam2)
+        assert any("memory_encoder" in n for n in sam2)
+        assert trainable - sam2 == {n for n, _ in model.named_parameters() if n.startswith("mvt1.up0.")}
+    else:
+        # stage one: of SAM2, only the LoRA layers of the image encoder
+        assert sam2
+        assert all("image_encoder" in n and ("linear_a_" in n or "linear_b_" in n) for n in sam2)
+        assert any(n.startswith("mvt1.") for n in trainable)
+        assert any(n.startswith("mvt2.") for n in trainable)
