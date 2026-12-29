@@ -26,6 +26,10 @@ from rlbench.backend.const import EPISODES_FOLDER, LOW_DIM_PICKLE, VARIATIONS_FO
 
 from sam2act.utils.custom_rlbench_env import CustomMultiTaskRLBenchEnv2
 
+# Four of the benchmark's task configs compute a seed with "${eval: ...}". The
+# benchmark's own tools register this resolver in the same way.
+OmegaConf.register_new_resolver("eval", eval, replace=True)
+
 NO_PERTURBATION = "no_variations"
 
 # Name of each perturbation in the benchmark, and the index that its test data
