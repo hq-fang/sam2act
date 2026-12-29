@@ -27,6 +27,8 @@ from copy import deepcopy
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 os.environ["BITSANDBYTES_NOWELCOME"] = "1"
 
+import sam2act  # adds the vendored libraries (rlbench, yarr, ...) to the path
+
 from rlbench.backend import task as rlbench_task
 from rlbench.backend.utils import task_file_to_task_class
 from rlbench.action_modes.gripper_action_modes import Discrete
