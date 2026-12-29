@@ -56,11 +56,9 @@ def get_parser():
         default="fixed",
         choices=["fixed", "per_episode"],
         help=(
-            "fixed: the simulator is started again for every episode, as in the "
-            "benchmark's RVT baseline; the generators of the perturbations start "
-            "from the same seed, so all episodes of a task show the same sample "
-            "(for example the same color). per_episode: the simulator is started "
-            "once and every episode draws a new sample"
+            "fixed: all episodes of a task and perturbation show the same sample "
+            "(for example the same color), as in the benchmark's RVT baseline. "
+            "per_episode: every episode draws a new sample"
         ),
     )
     parser.add_argument(
@@ -79,15 +77,11 @@ def get_parser():
 def eval_perturbation(agent, env, args):
     """:return: the return and the length of every episode"""
     rollout_generator = RolloutGenerator(f"cuda:{args.device}")
-    relaunch = args.perturbation_sampling == "fixed"
     returns, lengths = [], []
-    if not relaunch:
-        env.launch()
+    env.launch()
     for ep in range(args.start_episode, args.start_episode + args.eval_episodes):
         agent._network.mvt1.reset_memory_bank()
         agent._network.mvt2.reset_memory_bank()
-        if relaunch:
-            env.launch()
         rollout = list(
             rollout_generator.generator(
                 step_signal=Value("i", -1),
@@ -100,16 +94,13 @@ def eval_perturbation(agent, env, args):
                 record_enabled=False,
             )
         )
-        if relaunch:
-            env.shutdown()
         returns.append(float(rollout[-1].reward))
         lengths.append(len(rollout))
         print(
             f"Episode {ep} | Score: {returns[-1]} | Episode Length: {lengths[-1]} "
             f"| Lang Goal: {env._lang_goal}"
         )
-    if not relaunch:
-        env.shutdown()
+    env.shutdown()
     return returns, lengths
 
 
@@ -191,6 +182,7 @@ def main(args):
                 dataset_root=args.eval_datafolder,
                 headless=args.headless,
                 perturbation_seed=args.perturbation_seed,
+                same_sample=args.perturbation_sampling == "fixed",
                 episode_length=args.episode_length,
                 include_lang_goal_in_obs=True,
                 time_in_state=True,

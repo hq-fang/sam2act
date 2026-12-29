@@ -9,6 +9,7 @@ import json
 import os
 import pickle
 
+import numpy as np
 from omegaconf import OmegaConf
 
 from colosseum import (
@@ -81,7 +82,14 @@ def get_env_config(task, perturbation, seed=None):
 
 
 class ColosseumRLBenchEnv(CustomMultiTaskRLBenchEnv2):
-    """One task under one perturbation."""
+    """
+    One task under one perturbation.
+
+    :param same_sample: every episode shows the same sample of the perturbation,
+        the first one that its seed gives. This is what the benchmark's RVT
+        baseline does by starting the simulator again for every episode. If
+        False, every episode draws a new sample.
+    """
 
     def __init__(
         self,
@@ -92,6 +100,7 @@ class ColosseumRLBenchEnv(CustomMultiTaskRLBenchEnv2):
         dataset_root,
         headless=True,
         perturbation_seed=None,
+        same_sample=True,
         **kwargs,
     ):
         super().__init__(
@@ -110,6 +119,7 @@ class ColosseumRLBenchEnv(CustomMultiTaskRLBenchEnv2):
             path_task_ttms=TASKS_TTM_FOLDER,
             env_config=get_env_config(task, perturbation, perturbation_seed),
         )
+        self._same_sample = same_sample
         self._episodes_path = self._find_episodes(
             dataset_root, task, f"{task}_{PERTURBATIONS[perturbation]}"
         )
@@ -134,6 +144,11 @@ class ColosseumRLBenchEnv(CustomMultiTaskRLBenchEnv2):
             os.path.join(self._episodes_path, f"episode{i}", LOW_DIM_PICKLE), "rb"
         ) as fp:
             demo = pickle.load(fp)
+
+        if self._same_sample:
+            # (empty before the first episode, which creates them)
+            for variation in self._rlbench_env._scene._var_manager._variations:
+                variation._rng = np.random.default_rng(variation._seed)
 
         self._i = 0
         self._task.set_variation(0)

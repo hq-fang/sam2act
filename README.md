@@ -321,7 +321,7 @@ python eval_colosseum.py \
 ```
 This runs the 13 perturbations of the paper (12 single ones and all of them together) and the unperturbed tasks, 235 combinations of task and perturbation in total, since not every perturbation applies to every task. `--tasks` and `--perturbations` select a part, for example `--tasks open_drawer --perturbations no_variations table_color`. Results are appended to `colosseum_results.csv` in the log folder, and combinations that are already there are skipped, so the command can be repeated after an interruption. `colosseum_summary.csv` gives, for every perturbation, the average success rate and its relative change against the same tasks without perturbation.
 
-By default the simulator is started again for every episode, as in the benchmark's [RVT baseline](https://github.com/robot-colosseum/rvt_colosseum). All episodes of a combination then show the same sample of the perturbation (for example the same object color). `--perturbation-sampling per_episode` draws a new sample for every episode instead.
+By default all 25 episodes of a combination show the same sample of the perturbation (for example the same object color), as in the benchmark's [RVT baseline](https://github.com/robot-colosseum/rvt_colosseum), which starts the simulator, and with it the seeded random generators of the perturbations, again for every episode. `--perturbation-sampling per_episode` draws a new sample for every episode instead.
 
 ## Real-world experiments
 
