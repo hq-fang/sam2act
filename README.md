@@ -177,6 +177,23 @@ torchrun --nproc_per_node="8" --nnodes="1" \
 ```
 In this example, we use 8 H100 GPUs on 1 node. Change the `nproc_per_node` and `nnodes` flags depending on available compute. Note that `bs` in config denotes batch size per GPU, and `lr` will be adjusted by total batch size by default following previous works. Be careful when using different number of GPUs.
 
+### Training SAM2Act on The Colosseum
+[The Colosseum](https://robot-colosseum.github.io/) trains on 100 demonstrations of each of its 20 tasks without any perturbation; the perturbations are only used for evaluation. Download the [training set](https://huggingface.co/datasets/colosseum/colosseum-challenge/tree/main/training_dataset) and unpack it so that the tasks are under `sam2act/sam2act/data_colosseum/train/<task_name>` (from folder `sam2act/sam2act`):
+```
+mkdir -p data_colosseum
+cat <download_folder>/train.tar.gz_part* | tar -xz -C data_colosseum
+```
+Then use the same recipe as for RLBench:
+```
+WANDB_MODE="offline" \
+torchrun --nproc_per_node="8" --nnodes="1" \
+  train.py \
+  --exp_cfg_opts "data_source colosseum tasks all exp_name colosseum bs 32" \
+  --exp_cfg_path configs/sam2act.yaml \
+  --mvt_cfg_path mvt/configs/sam2act.yaml
+```
+As for RLBench, the paper trains with a total batch size of 256 for 90 epochs (56.25K steps); `bs` is per GPU, so set it to 256 divided by the number of GPUs. The replay buffers are built from the demonstrations on the first run and stored under `replay_temporal_colosseum/replay_train`.
+
 ### Training SAM2Act on MemoryBench
 The training code selects RLBench or MemoryBench through `data_source`, so no code edits are needed. To train SAM2Act on one MemoryBench task, use the following command (from folder `sam2act/sam2act`):
 ```

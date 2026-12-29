@@ -27,6 +27,7 @@ LOW_DIM_SIZE = 4  # {left_finger_joint, right_finger_joint, gripper_open, timest
 
 DATA_FOLDER = "data"
 DATA_FOLDER_MEM = "data_memory"
+DATA_FOLDER_COLOSSEUM = "data_colosseum"
 EPISODE_FOLDER = "episode%d"
 VARIATION_DESCRIPTIONS_PKL = "variation_descriptions.pkl"  # the pkl file that contains language goals for each demonstration
 DEMO_AUGMENTATION_EVERY_N = 10  # sample n-th frame in demo

@@ -240,6 +240,8 @@ def get_eval_parser():
 
 DATA_SOURCE_RLBENCH18 = "rlbench18"
 DATA_SOURCE_MEMORYBENCH = "memorybench"
+DATA_SOURCE_COLOSSEUM = "colosseum"
+DATA_SOURCES = (DATA_SOURCE_RLBENCH18, DATA_SOURCE_MEMORYBENCH, DATA_SOURCE_COLOSSEUM)
 
 RLBENCH_TASKS = [
     "put_item_in_drawer",
@@ -268,16 +270,39 @@ MEMORYBENCH_TASKS = [
     "reopen_drawer",
 ]
 
+COLOSSEUM_TASKS = [
+    "basketball_in_hoop",
+    "close_box",
+    "close_laptop_lid",
+    "empty_dishwasher",
+    "get_ice_from_fridge",
+    "hockey",
+    "insert_onto_square_peg",
+    "meat_on_grill",
+    "move_hanger",
+    "open_drawer",
+    "place_wine_at_rack_location",
+    "put_money_in_safe",
+    "reach_and_drag",
+    "scoop_with_spatula",
+    "setup_chess",
+    "slide_block_to_target",
+    "stack_cups",
+    "straighten_rope",
+    "turn_oven_on",
+    "wipe_desk",
+]
+
 
 def normalize_data_source(data_source):
     if data_source is None:
         return DATA_SOURCE_RLBENCH18
 
     data_source = data_source.strip().lower()
-    if data_source not in (DATA_SOURCE_RLBENCH18, DATA_SOURCE_MEMORYBENCH):
+    if data_source not in DATA_SOURCES:
         raise ValueError(
             f"Unsupported data_source={data_source!r}. "
-            f"Expected one of: {DATA_SOURCE_RLBENCH18}, {DATA_SOURCE_MEMORYBENCH}."
+            f"Expected one of: {', '.join(DATA_SOURCES)}."
         )
     return data_source
 
@@ -297,6 +322,8 @@ def resolve_tasks(tasks, data_source=DATA_SOURCE_RLBENCH18):
     if parsed_tasks[0] == "all":
         if data_source == DATA_SOURCE_RLBENCH18:
             return RLBENCH_TASKS.copy()
+        if data_source == DATA_SOURCE_COLOSSEUM:
+            return COLOSSEUM_TASKS.copy()
 
     return parsed_tasks
 
@@ -305,6 +332,8 @@ def resolve_train_dataset_source(data_source):
     data_source = normalize_data_source(data_source)
     if data_source == DATA_SOURCE_MEMORYBENCH:
         return "replay_temporal_memory/replay_train", peract_utils.DATA_FOLDER_MEM
+    if data_source == DATA_SOURCE_COLOSSEUM:
+        return "replay_temporal_colosseum/replay_train", peract_utils.DATA_FOLDER_COLOSSEUM
     return "replay_temporal/replay_train", peract_utils.DATA_FOLDER
 
 
