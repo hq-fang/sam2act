@@ -75,7 +75,7 @@ class SAM2Transforms(nn.Module):
         """
         Perform PostProcessing on output masks.
         """
-        from samE.mvt.sam2_train.utils.misc import get_connected_components
+        from sam2act.mvt.sam2_train.utils.misc import get_connected_components
 
         masks = masks.float()
         if self.max_hole_area > 0:
