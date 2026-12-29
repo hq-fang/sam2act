@@ -192,7 +192,7 @@ torchrun --nproc_per_node="8" --nnodes="1" \
   --exp_cfg_path configs/sam2act.yaml \
   --mvt_cfg_path mvt/configs/sam2act.yaml
 ```
-As for RLBench, the paper trains with a total batch size of 256 for 90 epochs (56.25K steps); `bs` is per GPU, so set it to 256 divided by the number of GPUs. The replay buffers are built from the demonstrations on the first run and stored under `replay_temporal_colosseum/replay_train`.
+The paper uses the same hyperparameters as for RLBench (appendix, table "Training Hyperparameters of SAM2Act on RLBench and The Colosseum"): a total batch size of 256 for 90 epochs (56.25K steps); `bs` is per GPU, so set it to 256 divided by the number of GPUs. The replay buffers are built from the demonstrations on the first run and stored under `replay_temporal_colosseum/replay_train`.
 
 ### Training SAM2Act on MemoryBench
 The training code selects RLBench or MemoryBench through `data_source`, so no code edits are needed. To train SAM2Act on one MemoryBench task, use the following command (from folder `sam2act/sam2act`):
