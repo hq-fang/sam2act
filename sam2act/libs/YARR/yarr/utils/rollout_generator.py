@@ -39,9 +39,8 @@ class RolloutGenerator(object):
                 act_result = agent.act(step_signal.value, prepped_data,
                                     deterministic=eval)
             else:
-                if step >= len(actions):
-                    return
-                act_result = ActResult(actions[step])
+                # hold the last action, so that an unsuccessful episode ends with a time-out
+                act_result = ActResult(actions[min(step, len(actions) - 1)])
 
             # Convert to np if not already
             agent_obs_elems = {k: np.array(v) for k, v in
