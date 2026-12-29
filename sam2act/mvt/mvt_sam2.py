@@ -11,7 +11,6 @@ from torch.cuda.amp import autocast
 import sam2act.mvt.utils as mvt_utils
 
 from sam2act.mvt.mvt_sam2_single import MVT_SAM2_Single
-from sam2act.mvt.config import get_cfg_defaults
 # from sam2act.mvt.renderer import BoxRenderer
 
 from sam2act.mvt.sam2_train.build_sam import build_sam2_custom, build_sam2_custom_select
@@ -567,9 +566,3 @@ class MVT_SAM2(nn.Module):
         if not self.use_point_renderer:
             print("Freeing up some memory")
             self.renderer.free_mem()
-
-
-if __name__ == "__main__":
-    cfg = get_cfg_defaults()
-    mvt = MVT(**cfg)
-    breakpoint()

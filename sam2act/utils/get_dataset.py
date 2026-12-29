@@ -289,23 +289,3 @@ def get_dataset_temporal(
         )
         test_dataset = test_wrapped_replay.dataset()
     return train_dataset, test_dataset
-
-
-
-if __name__ == "__main__":
-    get_dataset_sequence(
-        ['close_jar'],
-        10,
-        None,
-        'replay/replay_sequence',
-        None,
-        'data',
-        100,
-        None,
-        False,
-        'cuda:0',
-        num_workers=3,
-        only_train=True,
-        sample_distribution_mode='task_uniform',
-        if_chunk=True,
-    )
