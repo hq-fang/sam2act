@@ -84,6 +84,13 @@ def get_env_config(task, perturbation, seed=None):
                 factor.get("name"),
             ):
                 factor.enabled = variation["enabled"]
+    if perturbation != NO_PERTURBATION and not any(
+        factor.get("enabled", True) for factor in cfg.env.scene.factors
+    ):
+        print(
+            f"WARNING: the benchmark's configs of {task} change nothing in the scene "
+            f"for {perturbation}; this is an evaluation without perturbation"
+        )
     return cfg.env
 
 
