@@ -2,7 +2,10 @@
 #
 # Licensed under the NVIDIA Source Code License [see LICENSE for details].
 
+import numpy as np
+
 from sam2act.libs.peract.helpers.custom_rlbench_env import CustomMultiTaskRLBenchEnv
+from sam2act.libs.peract.helpers.demo_loading_utils import keypoint_discovery
 
 
 class CustomMultiTaskRLBenchEnv2(CustomMultiTaskRLBenchEnv):
@@ -30,6 +33,7 @@ class CustomMultiTaskRLBenchEnv2(CustomMultiTaskRLBenchEnv):
             1, live_demos=False, random_selection=False, from_episode_number=i, image_paths=True,
         )[0]
 
+        self._demo = d
         self._task.set_variation(d.variation_number)
         desc, obs = self._task.reset_to_demo(d)
         self._lang_goal = desc[0]
@@ -44,3 +48,22 @@ class CustomMultiTaskRLBenchEnv2(CustomMultiTaskRLBenchEnv):
         self._recorded_images.clear()
 
         return self._previous_obs_dict
+
+    def get_ground_truth_action(self, i):
+        """
+        :param i: index of the stored episode that reset_to_demo was called with
+        :return: the keyframe actions of that episode, as used for training:
+            gripper pose, gripper open, ignore collisions
+        """
+        return [
+            np.concatenate(
+                [
+                    self._demo[k].gripper_pose,
+                    [
+                        float(self._demo[k].gripper_open),
+                        float(self._demo[k - 1].ignore_collisions),
+                    ],
+                ]
+            )
+            for k in keypoint_discovery(self._demo)
+        ]
