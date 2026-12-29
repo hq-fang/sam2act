@@ -336,6 +336,8 @@ This runs the 13 perturbations of the paper (12 single ones and all of them toge
 
 By default all 25 episodes of a combination show the same sample of the perturbation (for example the same object color), as in the benchmark's [RVT baseline](https://github.com/robot-colosseum/rvt_colosseum), which starts the simulator, and with it the seeded random generators of the perturbations, again for every episode. `--perturbation-sampling per_episode` draws a new sample for every episode instead.
 
+`--renderer opengl3` renders the cameras with shadows. The benchmark's configs name this renderer and the pictures of its test set are made with it; the default `opengl` (no shadows) is what the RVT baseline evaluates with.
+
 ## Real-world experiments
 
 For inference please see `sam2act/real/sam2act_cli.py` for a convenient command-line interface integration.

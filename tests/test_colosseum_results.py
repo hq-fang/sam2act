@@ -111,6 +111,14 @@ def test_an_episode_without_a_place_gets_one_new_simulator(
     assert calls.count("shutdown") == starts - 1
 
 
+@pytest.mark.parametrize("renderer", ["opengl", "opengl3"])
+def test_the_renderer_is_set_for_every_camera(renderer):
+    config = module.get_obs_config(renderer)
+    for camera in module.CAMERAS:
+        mode = getattr(config, f"{camera}_camera").render_mode
+        assert mode.name.lower() == renderer
+
+
 @pytest.mark.parametrize("fails_at", ["launch", "reset_to_demo"])
 def test_the_simulator_is_shut_down_after_an_error(fails_at):
     calls = []
@@ -175,6 +183,7 @@ def test_the_same_protocol_continues_a_run(finished_run):
         ("--eval-episodes", "5", "--episode-length", "10"),
         ("--eval-episodes", "5", "--perturbation-sampling", "per_episode"),
         ("--eval-episodes", "5", "--perturbation-seed", "55"),
+        ("--eval-episodes", "5", "--renderer", "opengl3"),
         ("--eval-episodes", "5", "--eval-datafolder", "other"),
         ("--eval-episodes", "5", "--model-name", "model_89.old.pth"),
     ],
