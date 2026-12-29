@@ -426,7 +426,7 @@ class MVT_SAM2(nn.Module):
         else:
             assert (lang_emb is None) or (
                 torch.all(lang_emb == 0)
-            ), f"Invalid input for lang={lang}"
+            ), f"Invalid input for lang_emb={lang_emb}"
 
         if not (wpt_local is None):
             bs5, x6 = wpt_local.shape

@@ -945,15 +945,15 @@ class SAM2Act_Agent:
             )
         )
         if pred_distri:
-            x_distri = rot_grip_q[
+            x_distri = rot_q[
                 0,
                 0 * self._num_rotation_classes : 1 * self._num_rotation_classes,
             ]
-            y_distri = rot_grip_q[
+            y_distri = rot_q[
                 0,
                 1 * self._num_rotation_classes : 2 * self._num_rotation_classes,
             ]
-            z_distri = rot_grip_q[
+            z_distri = rot_q[
                 0,
                 2 * self._num_rotation_classes : 3 * self._num_rotation_classes,
             ]
