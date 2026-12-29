@@ -312,38 +312,39 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
 
     start_epoch = 0
     end_epoch = EPOCHS
+
+    # Stage-two checkpoints (model_plus_*.pth) continue this stage with their optimizer and
+    # learning-rate schedule. A stage-one checkpoint only initializes the weights.
+    stage_two_path, stage_one_path = "", ""
     if exp_cfg.resume != "":
-        agent_path = exp_cfg.resume
+        if os.path.basename(exp_cfg.resume).startswith("model_plus_"):
+            stage_two_path = exp_cfg.resume
+        else:
+            stage_one_path = exp_cfg.resume
+    elif os.path.exists(f"{log_dir}/model_plus_last.pth"):
+        stage_two_path = f"{log_dir}/model_plus_last.pth"
+    elif os.path.exists(f"{log_dir}/model_last.pth"):
+        stage_one_path = f"{log_dir}/model_last.pth"
+    else:
+        raise FileNotFoundError(
+            f"No stage-one checkpoint: {log_dir}/model_last.pth does not exist and resume is not set"
+        )
 
-        if rank == 0:
-            print(f"Recovering model and checkpoint from {exp_cfg.resume}")
-
-        epoch = load_agent(agent_path, agent, only_epoch=False)
+    if stage_two_path != "":
+        epoch = load_agent(stage_two_path, agent, only_epoch=False)
         start_epoch = epoch + 1
+        if rank == 0:
+            print(f"Resuming stage two from {stage_two_path}, epoch {epoch}")
+    else:
+        load_agent_only_model_exclude(
+            stage_one_path,
+            agent,
+            only_epoch=False,
+            exclude_keys=["memory_attention", "memory_encoder", "maskmem_tpos_enc"],
+        )
+        if rank == 0:
+            print(f"Starting stage two from the stage-one weights in {stage_one_path}")
 
-    elif os.path.exists(f'{log_dir}/model_plus_last.pth'):
-        
-        agent_path = f'{log_dir}/model_plus_last.pth'
-        if rank == 0:
-            print(f"resume from checkpoint")
-        
-        epoch = load_agent(agent_path, agent, only_epoch=False)
-        if rank == 0:
-            print(f"Recovering model and checkpoint from {agent_path}, model epoch: {epoch}")
-        start_epoch = epoch + 1
-
-    
-    elif os.path.exists(f'{log_dir}/model_last.pth'):
-        
-        agent_path = f'{log_dir}/model_last.pth'
-        if rank == 0:
-            print(f"resume from checkpoint")
-        
-        # epoch = load_agent_only_model(agent_path, agent, only_epoch=False)
-        epoch = load_agent_only_model_exclude(agent_path, agent, only_epoch=False, exclude_keys=['memory_attention', 'memory_encoder', 'maskmem_tpos_enc'])
-        if rank == 0:
-            print(f"Recovering model and checkpoint from {agent_path}")
-        
     dist.barrier()
 
     if exp_cfg.wandb and rank == 0 and node_rank == 0:
