@@ -32,6 +32,18 @@ from yarr.utils.rollout_generator import RolloutGenerator
 
 FIELDS = ["task", "perturbation", "episodes", "success rate", "length"]
 
+# The options that decide what a success rate means. Results in one log folder have
+# to agree in them; tasks and perturbations can be added later.
+PROTOCOL = [
+    "model_name",
+    "eval_datafolder",
+    "start_episode",
+    "eval_episodes",
+    "episode_length",
+    "perturbation_sampling",
+    "perturbation_seed",
+]
+
 
 def get_parser():
     parser = argparse.ArgumentParser()
@@ -131,6 +143,32 @@ def read_results(path):
         ) from None
 
 
+def check_protocol(args, log_dir):
+    """Refuses to add to results that were made with other options."""
+    results_path = os.path.join(log_dir, "colosseum_results.csv")
+    if len(read_results(results_path)) == 0:
+        return
+    config_path = os.path.join(log_dir, "eval_config.yaml")
+    config = {}
+    if os.path.exists(config_path):
+        with open(config_path, "r") as fp:
+            config = yaml.safe_load(fp) or {}
+    differences = [
+        f"{key}: {config.get(key, 'not recorded')} -> {getattr(args, key)}"
+        for key in PROTOCOL
+        if key not in config or config[key] != getattr(args, key)
+    ]
+    with open(results_path, "r") as fp:
+        episodes = {int(row["episodes"]) for row in csv.DictReader(fp)}
+    if episodes != {args.eval_episodes}:
+        differences.append(f"episodes in the results: {sorted(episodes)}")
+    if len(differences) > 0:
+        raise ValueError(
+            f"{log_dir} has results of another protocol ({'; '.join(differences)}). "
+            "Use another --log-name."
+        )
+
+
 def summarize(results):
     """
     For every perturbation: the average success rate over the tasks that have it,
@@ -169,7 +207,7 @@ def main(args):
         args.model_folder, "eval", args.log_name, args.model_name.split(".")[0]
     )
     results_path = os.path.join(log_dir, "colosseum_results.csv")
-    read_results(results_path)  # stops here if the file of an earlier run is damaged
+    check_protocol(args, log_dir)  # before anything is written or loaded
     os.makedirs(log_dir, exist_ok=True)
     with open(os.path.join(log_dir, "eval_config.yaml"), "w") as fp:
         yaml.dump(args.__dict__, fp)
