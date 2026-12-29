@@ -7,6 +7,9 @@ import os
 import torch
 import pickle
 import logging
+import shutil
+import socket
+import time
 import numpy as np
 from typing import List
 
@@ -696,7 +699,10 @@ def fill_replay_temporal(
     device="cpu",
 ):
 
-    disk_exist = False
+    # The replay is written to a private folder and renamed when it is complete, so an
+    # existing folder is always a complete replay. With several processes on a node, only
+    # local rank 0 writes and the others wait for the finished folder.
+    build_folder = None
     if replay._disk_saving:
         if os.path.exists(task_replay_storage_folder):
             if rank == 0:
@@ -706,12 +712,18 @@ def fill_replay_temporal(
                     ),
                     flush=True,
                 )
-            disk_exist = True
-        else:
+        elif rank == 0:
             logging.info("\t saving to disk: %s", task_replay_storage_folder)
-            os.makedirs(task_replay_storage_folder, exist_ok=True)
+            parent, name = os.path.split(os.path.normpath(task_replay_storage_folder))
+            build_folder = os.path.join(
+                parent, f".{name}.{socket.gethostname()}.{os.getpid()}"
+            )
+            os.makedirs(build_folder)
+        else:
+            while not os.path.exists(task_replay_storage_folder):
+                time.sleep(5)
 
-    if disk_exist:
+    if replay._disk_saving and build_folder is None:
         replay.recover_from_disk(task, task_replay_storage_folder)
     else:
         print("Filling replay ...:", task)
@@ -748,7 +760,7 @@ def fill_replay_temporal(
                 _add_keypoints_to_replay_temporal(
                     replay,
                     task,
-                    task_replay_storage_folder,
+                    build_folder,
                     d_idx,
                     i,
                     obs,
@@ -768,7 +780,7 @@ def fill_replay_temporal(
         # save TERMINAL info in replay_info.npy
         task_idx = replay._task_index[task]
         with open(
-            os.path.join(task_replay_storage_folder, "replay_info.npy"), "wb"
+            os.path.join(build_folder, "replay_info.npy"), "wb"
         ) as fp:
             np.save(
                 fp,
@@ -779,6 +791,15 @@ def fill_replay_temporal(
                     + replay._task_add_count[task_idx].value
                 ],
             )
+
+        try:
+            os.rename(build_folder, task_replay_storage_folder)
+        except OSError:
+            # another node with the same file system was faster
+            if not os.path.exists(task_replay_storage_folder):
+                raise
+            shutil.rmtree(build_folder)
+        replay._task_replay_storage_folders[task_idx] = task_replay_storage_folder
 
         print("Replay filled with demos.")
 
