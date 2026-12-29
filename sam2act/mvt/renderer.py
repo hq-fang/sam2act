@@ -5,7 +5,7 @@
 """
 RVT PyTorch3D Renderer
 """
-from math import ceil, floor
+from math import ceil, floor, sqrt
 from typing import Optional, Tuple
 
 import torch
