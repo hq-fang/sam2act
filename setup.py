@@ -28,6 +28,7 @@ requirements = [
     "wandb",
     "iopath",
     "hydra-core==1.3.2",
+    "yacs",
     "pip==23.0"
 ]
 
@@ -43,7 +44,7 @@ setup(
     keywords="robotics,computer vision",
     classifiers=[
         "Programming Language :: Python",
-        "Programming Language :: Python :: 3.8",
+        "Programming Language :: Python :: 3.10",
         "Natural Language :: English",
         "Topic :: Scientific/Engineering",
     ],
