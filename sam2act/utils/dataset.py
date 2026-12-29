@@ -806,29 +806,30 @@ def fill_replay_temporal(
                     device=device,
                 )
 
-        # save TERMINAL info in replay_info.npy
-        task_idx = replay._task_index[task]
-        with open(
-            os.path.join(build_folder, "replay_info.npy"), "wb"
-        ) as fp:
-            np.save(
-                fp,
-                replay._store["terminal"][
-                    replay._task_replay_start_index[
-                        task_idx
-                    ] : replay._task_replay_start_index[task_idx]
-                    + replay._task_add_count[task_idx].value
-                ],
-            )
+        if replay._disk_saving:
+            # save TERMINAL info in replay_info.npy
+            task_idx = replay._task_index[task]
+            with open(
+                os.path.join(build_folder, "replay_info.npy"), "wb"
+            ) as fp:
+                np.save(
+                    fp,
+                    replay._store["terminal"][
+                        replay._task_replay_start_index[
+                            task_idx
+                        ] : replay._task_replay_start_index[task_idx]
+                        + replay._task_add_count[task_idx].value
+                    ],
+                )
 
-        try:
-            os.rename(build_folder, task_replay_storage_folder)
-        except OSError:
-            # another node with the same file system was faster
-            if not os.path.exists(task_replay_storage_folder):
-                raise
-            shutil.rmtree(build_folder)
-        replay._task_replay_storage_folders[task_idx] = task_replay_storage_folder
+            try:
+                os.rename(build_folder, task_replay_storage_folder)
+            except OSError:
+                # another node with the same file system was faster
+                if not os.path.exists(task_replay_storage_folder):
+                    raise
+                shutil.rmtree(build_folder)
+            replay._task_replay_storage_folders[task_idx] = task_replay_storage_folder
 
         print("Replay filled with demos.")
 
