@@ -81,10 +81,6 @@ def move_pc_in_bound(pc, img_feat, bounds, no_op=False):
     return pc, img_feat
 
 
-def count_parameters(model):
-    return sum(p.numel() for p in model.parameters() if p.requires_grad)
-
-
 class TensorboardManager:
     def __init__(self, path):
         self.writer = SummaryWriter(path)

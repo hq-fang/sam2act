@@ -272,26 +272,6 @@ def print_loss_log(agent):
     return out
 
 
-def horizon_loss_cal(output, data_horizon):
-
-    shape = output.shape
-    bs, ah = shape[0], shape[1]
-    mask = torch.arange(ah).expand(bs, ah).to(output.device) < data_horizon.view(bs, 1)
-    if len(shape) == 3:
-        mask = mask.unsqueeze(-1).expand_as(output)
-
-        output_mask = output * mask
-        ah_ave = output_mask.sum(dim=(0,2))/(mask.sum(dim=(0,2)).float() + 1e-5)
-        
-    else:
-        output_mask = output * mask
-        ah_ave = output_mask.sum(dim=0)/(mask.sum(dim=0).float() + 1e-5)
-        
-    total_ave = output_mask.sum()/(mask.sum().float())
-    
-    return total_ave,ah_ave
-
-
 class SAM2Act_Agent:
     def __init__(
         self,

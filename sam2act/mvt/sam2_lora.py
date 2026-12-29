@@ -562,17 +562,3 @@ class LoRA_SAM2_mem(nn.Module):
 
     def get_sam2_model(self) -> SAM2Base:
         return self.sam2
-    
-
-if __name__ == "__main__":
-    sam2 = build_sam2_multiview("sam2_hiera_b+", "/gscratch/krishna/hqfang/SAM-E/samE/mvt/sam2_train/checkpoints/sam2_hiera_base_plus.pt", device="cuda")
-
-    output = sam2.image_encoder(torch.rand(size=(1, 3, 320, 320)).cuda())
-    print(output.keys())
-    print(output['vision_features'].shape)
-
-    lora_sam2 = LoRA_SAM2(sam2, 4)
-    output = lora_sam2.sam2.image_encoder(torch.rand(size=(1, 3, 320, 320)).cuda())
-    print(output.keys())
-    print(output['vision_features'].shape)
-

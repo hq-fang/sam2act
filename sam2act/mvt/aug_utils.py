@@ -72,24 +72,6 @@ def quaternion_to_discrete_euler(quaternion, resolution, gimble_fix=True):
     return disc
 
 
-def quaternion_to_euler(quaternion, gimble_fix=True):
-    """
-    :param gimble_fix: the euler values for x and y can be very sensitive
-        around y=90 degrees. this leads to a multimodal distribution of x and y
-        which could be hard for a network to learn. When gimble_fix is true, around
-        y=90, we change the mode towards x=0, potentially making it easy for the
-        network to learn.
-    """
-    r = Rotation.from_quat(quaternion)
-
-    euler = r.as_euler("xyz", degrees=True)
-    if gimble_fix:
-        euler = sensitive_gimble_fix(euler)
-
-    euler += 180
-    return euler
-
-
 def discrete_euler_to_quaternion(discrete_euler, resolution):
     euluer = (discrete_euler * resolution) - 180
     return Rotation.from_euler("xyz", euluer, degrees=True).as_quat()
