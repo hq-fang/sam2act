@@ -64,6 +64,9 @@ from sam2act.utils.rvt_utils import (
 from sam2act.utils.rvt_utils import load_agent_only_model as load_agent_state
 
 
+EVAL_RESULTS_FIELDS = ["task", "success rate", "length", "total_transitions"]
+
+
 def get_model_size(model):
     """
     Calculate the size of a PyTorch model in bytes.
@@ -427,8 +430,7 @@ def eval(
         csv_file = "eval_results.csv"
         if not os.path.exists(os.path.join(log_dir, csv_file)):
             with open(os.path.join(log_dir, csv_file), "w") as csv_fp:
-                fieldnames = ["task", "success rate", "length", "total_transitions"]
-                csv_writer = csv.DictWriter(csv_fp, fieldnames=fieldnames)
+                csv_writer = csv.DictWriter(csv_fp, fieldnames=EVAL_RESULTS_FIELDS)
                 csv_writer.writeheader()
 
     # evaluate agent
@@ -492,8 +494,7 @@ def eval(
         if logging:
             # writer csv first
             with open(os.path.join(log_dir, csv_file), "a") as csv_fp:
-                fieldnames = ["task", "success rate", "length", "total_transitions"]
-                csv_writer = csv.DictWriter(csv_fp, fieldnames=fieldnames)
+                csv_writer = csv.DictWriter(csv_fp, fieldnames=EVAL_RESULTS_FIELDS)
                 csv_results = {"task": task_name}
                 for s in summaries:
                     if s.name == "eval_envs/return":
@@ -552,8 +553,7 @@ def eval(
     # also add average scores at the end
     if logging:
         with open(os.path.join(log_dir, csv_file), "a") as csv_fp:
-            fieldnames = ["task", "success rate", "length", "total_transitions"]
-            csv_writer = csv.DictWriter(csv_fp, fieldnames=fieldnames)
+            csv_writer = csv.DictWriter(csv_fp, fieldnames=EVAL_RESULTS_FIELDS)
             csv_results = {"task": "average"}
             valid_scores = [float(score) for score in scores if np.isfinite(score)]
             csv_results["success rate"] = (
@@ -592,20 +592,45 @@ def get_model_index(filename):
     return index
 
 
-def get_evaluated_tasks(log_dir):
+def read_eval_results(csv_path):
     """
-    :param log_dir: folder of the eval_results.csv written by eval()
-    :return: set of the tasks that have a result in it
+    Reads the eval_results.csv written by eval(). An evaluation that was
+    interrupted while it wrote a row leaves an incomplete last line. Such a file is
+    refused, because the incomplete row would count as a result and the next row
+    would be appended to the same line.
+
+    :return: list of the rows as dictionaries
     """
-    csv_path = os.path.join(log_dir, "eval_results.csv")
-    if not os.path.exists(csv_path):
-        return set()
     with open(csv_path, "r") as csv_fp:
-        return {
-            row["task"]
-            for row in csv.DictReader(csv_fp)
-            if row["task"] != "average" and row["success rate"]
-        }
+        text = csv_fp.read()
+
+    rows = list(csv.reader(text.splitlines()))
+    valid = (
+        text.endswith("\n")
+        and rows[0] == EVAL_RESULTS_FIELDS
+        and all(len(row) == len(EVAL_RESULTS_FIELDS) for row in rows)
+    )
+    if valid:
+        try:
+            [float(row[1]) for row in rows[1:] if row[1]]
+        except ValueError:
+            valid = False
+    if not valid:
+        raise ValueError(
+            f"{csv_path} has an incomplete or malformed row. Correct or remove the "
+            "row (a complete file ends with a line break), or use another --log-name."
+        )
+    return [dict(zip(EVAL_RESULTS_FIELDS, row)) for row in rows[1:]]
+
+
+def get_evaluated_tasks(rows):
+    """
+    :param rows: rows of an eval_results.csv
+    :return: set of the tasks that have a result, which can be 0
+    """
+    return {
+        row["task"] for row in rows if row["task"] != "average" and row["success rate"]
+    }
 
 
 def _eval(args):
@@ -658,8 +683,12 @@ def _eval(args):
 
         tasks_to_eval = resolve_tasks(args.tasks, data_source)
 
+        # checked in any case, since the new results are appended to this file
+        csv_path = os.path.join(agent_eval_log_dir, "eval_results.csv")
+        previous_results = read_eval_results(csv_path) if os.path.exists(csv_path) else []
+
         if args.skip:
-            evaluated_tasks = get_evaluated_tasks(agent_eval_log_dir)
+            evaluated_tasks = get_evaluated_tasks(previous_results)
             tasks_to_eval = [
                 _task for _task in tasks_to_eval if _task not in evaluated_tasks
             ]
