@@ -280,6 +280,34 @@ python eval.py \
   --model-name model_plus_19.pth
 ```
 
+### Evaluate SAM2Act on The Colosseum
+[The Colosseum](https://robot-colosseum.github.io/) evaluates 20 RLBench tasks under perturbations of the scene. The tasks and the perturbations come from the benchmark's own package. Install it from a clone (a plain `pip install` leaves out the files that list the perturbations of each task), and without its dependencies, because this repository already contains RLBench and PyRep:
+```
+git clone https://github.com/robot-colosseum/robot-colosseum.git
+pip install --no-deps -e robot-colosseum
+```
+Download the [test set](https://huggingface.co/datasets/colosseum/colosseum-challenge/tree/main) (one archive per task). Only the recorded state of each episode is needed, not the images (from folder `sam2act/sam2act`):
+```
+mkdir -p data_colosseum/test
+for f in <download_folder>/*.tar.gz; do tar -xzf $f -C data_colosseum/test --wildcards '*low_dim_obs.pkl'; done
+```
+Then evaluate a model that was trained on the unperturbed Colosseum tasks:
+```
+python eval_colosseum.py \
+  --model-folder runs/<your_run> \
+  --model-name model_89.pth \
+  --eval-datafolder ./data_colosseum/test \
+  --tasks all \
+  --perturbations all \
+  --eval-episodes 25 \
+  --log-name test/1 \
+  --device 0 \
+  --headless
+```
+This runs the 13 perturbations of the paper (12 single ones and all of them together) and the unperturbed tasks, 235 combinations of task and perturbation in total, since not every perturbation applies to every task. `--tasks` and `--perturbations` select a part, for example `--tasks open_drawer --perturbations no_variations table_color`. Results are appended to `colosseum_results.csv` in the log folder, and combinations that are already there are skipped, so the command can be repeated after an interruption. `colosseum_summary.csv` gives, for every perturbation, the average success rate and its relative change against the same tasks without perturbation.
+
+By default the simulator is started again for every episode, as in the benchmark's [RVT baseline](https://github.com/robot-colosseum/rvt_colosseum). All episodes of a combination then show the same sample of the perturbation (for example the same object color). `--perturbation-sampling per_episode` draws a new sample for every episode instead.
+
 ## Real-world experiments
 
 For inference please see `sam2act/real/sam2act_cli.py` for a convenient command-line interface integration.
