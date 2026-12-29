@@ -26,6 +26,7 @@ from sam2act.utils.colosseum_env import (
 from sam2act.utils.peract_utils import CAMERAS, IMAGE_SIZE
 from sam2act.utils.rlbench_planning import EndEffectorPoseViaPlanning2
 
+from pyrep.const import RenderMode
 from rlbench.action_modes.action_mode import MoveArmThenGripper
 from rlbench.action_modes.gripper_action_modes import Discrete
 from yarr.utils.rollout_generator import RolloutGenerator
@@ -42,6 +43,7 @@ PROTOCOL = [
     "episode_length",
     "perturbation_sampling",
     "perturbation_seed",
+    "renderer",
 ]
 
 
@@ -79,10 +81,31 @@ def get_parser():
         default=None,
         help="default: the seed in the benchmark's configs",
     )
+    parser.add_argument(
+        "--renderer",
+        type=str,
+        default="opengl",
+        choices=["opengl", "opengl3"],
+        help=(
+            "opengl3 has shadows; the benchmark's configs name it and the pictures of "
+            "its test set are made with it. opengl is what the benchmark's RVT "
+            "baseline evaluates with"
+        ),
+    )
     parser.add_argument("--device", type=int, default=0)
     parser.add_argument("--headless", action="store_true", default=False)
     parser.add_argument("--log-name", type=str, default="none")
     return parser
+
+
+def get_obs_config(renderer):
+    obs_config = utils.create_obs_config(
+        CAMERAS, [IMAGE_SIZE, IMAGE_SIZE], method_name="", use_mask_from_replay=False
+    )
+    for camera in CAMERAS:
+        config = getattr(obs_config, f"{camera}_camera")
+        config.render_mode = RenderMode[renderer.upper()]
+    return obs_config
 
 
 @torch.no_grad()
@@ -228,12 +251,7 @@ def main(args):
             env = ColosseumEnvProcess(
                 task=task,
                 perturbation=name,
-                observation_config=utils.create_obs_config(
-                    CAMERAS,
-                    [IMAGE_SIZE, IMAGE_SIZE],
-                    method_name="",
-                    use_mask_from_replay=False,
-                ),
+                observation_config=get_obs_config(args.renderer),
                 action_mode=MoveArmThenGripper(EndEffectorPoseViaPlanning2(), Discrete()),
                 dataset_root=args.eval_datafolder,
                 headless=args.headless,
