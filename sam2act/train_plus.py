@@ -253,6 +253,13 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
         mvt_cfg.num_rot, exp_cfg.peract.num_rotation_classes
     )
 
+    # a batch is cut into sequences of num_maskmem + 1 observations
+    num_obs = mvt_cfg.num_maskmem + 1
+    if mvt_cfg.use_memory and (exp_cfg.bs < num_obs or exp_cfg.bs % num_obs != 0):
+        raise ValueError(
+            f"bs={exp_cfg.bs} must be a multiple of num_maskmem + 1 = {num_obs}"
+        )
+
     t_start = time.time()
     get_dataset_func = lambda: get_dataset_temporal(
         tasks,

@@ -741,6 +741,7 @@ class UniformReplayBuffer_temporal(ReplayBuffer):
 
             # for seq_idx in range(num_seq):
             seq_idx = 0
+            rejected = 0
             while (seq_idx < num_seq):
 
                 task_index = np.random.randint(low = 0, high = self._num_tasks, size = 1)[0]
@@ -777,6 +778,11 @@ class UniformReplayBuffer_temporal(ReplayBuffer):
                 #     continue
 
                 if len(keyframes) < num_obs:
+                    rejected += 1
+                    if rejected >= self._max_sample_attempts:
+                        raise RuntimeError(
+                            'Tried {} sequences in a row and none has {} keyframes. '
+                            'Use a smaller num_maskmem.'.format(rejected, num_obs))
                     continue
                     # for i in range(num_obs - len(keyframes)):
                     #     keyframes.append(keyframes[-1])
@@ -792,6 +798,7 @@ class UniformReplayBuffer_temporal(ReplayBuffer):
                 # indices_i = [keyframes[i] for i in sorted_indices]
                 indices.extend(indices_i)
                 seq_idx += 1
+                rejected = 0
             
         else:
             raise NotImplementedError
