@@ -285,6 +285,12 @@ python eval.py \
 For inference please see `sam2act/real/sam2act_cli.py` for a convenient command-line interface integration.
 You need to install additional dependencies with `pip install -e ".[real]"`. For more information about the setup, please see the [SAM2Act section](https://robits.ai/en/latest/sam2act.html) of the [RoBits documentation](https://robits.ai).
 
+After the installation the command is available as `sam2act-agent` (`sam2act-agent --help` lists the options). Some things to know before you use it:
+- The model code imports RLBench and PyRep, so CoppeliaSim and PyRep (steps 4 and 5 of the environment setup) are needed on the robot machine as well, although no simulator is started.
+- The camera (`front`), its resolution (640 x 480) and the workspace bounds (x from 0 to 1, y from -0.5 to 0.5, z from 0 to 1) are constants at the top of `sam2act/real/sam2act_agent.py`; change them there for a different setup.
+- `--instruction` offers the language instructions of our tasks. The list is `used_intructions` in `sam2act/real/sam2act_cli.py`; without the option the instruction is "push the buttons in the following order: red, green, blue.".
+- The command runs one episode of at most 25 actions and exits. The memory of SAM2Act+ starts empty with the process, so start the command again for every episode.
+
 ## Common Questions
 We are running our code mainly on a headless server. Here are some solutions to the issues we met.
 - If you get error like `cannot find file libcoppeliaSim.so.1`, this might because that library specifically looks for `libcoppeliaSim.so.1`, but the actual shared library file is named `libcoppeliaSim.so`. Try running:
