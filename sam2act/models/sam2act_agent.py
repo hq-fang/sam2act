@@ -3,6 +3,7 @@
 # Licensed under the NVIDIA Source Code License [see LICENSE for details].
 
 import pprint
+from contextlib import nullcontext
 
 import clip
 import torch
@@ -306,6 +307,7 @@ class SAM2Act_Agent:
         same_trans_aug_per_seq: bool = False,
         use_memory: bool = False,
         num_maskmem: int = 7,
+        grad_accum_steps: int = 1,
     ):
         """
         :param gt_hm_sigma: the std of the groundtruth hm, currently for for
@@ -318,6 +320,7 @@ class SAM2Act_Agent:
         :param rot_x_y_aug: only applicable when rot_ver is 1, it specifies how
             much error we should add to groundtruth rotation while training
         :param log_dir: a folder location for saving some intermediate data
+        :param grad_accum_steps: number of calls of update() per optimizer step
         """
 
         self._network = network
@@ -369,6 +372,10 @@ class SAM2Act_Agent:
 
         self.use_memory = use_memory
         self._num_maskmem = num_maskmem
+
+        self.grad_accum_steps = grad_accum_steps
+        # losses of the forward passes since the last optimizer step
+        self._accum_loss_logs = []
 
     def build(self, training: bool, device: torch.device = None):
         self._training = training
@@ -566,6 +573,13 @@ class SAM2Act_Agent:
         eval_log: bool = False,
         reset_log: bool = False,
     ) -> dict:
+        """
+        One forward and backward pass. The optimizer and the learning-rate schedule step on every
+        grad_accum_steps-th call with backprop, and only then an entry is added to loss_log.
+        """
+        first_pass = len(self._accum_loss_logs) == 0
+        last_pass = len(self._accum_loss_logs) + 1 == self.grad_accum_steps
+
         assert replay_sample["rot_grip_action_indicies"].shape[1:] == (1, 4)
         assert replay_sample["ignore_collisions"].shape[1:] == (1, 1)
         assert replay_sample["gripper_pose"].shape[1:] == (1, 7)
@@ -727,16 +741,23 @@ class SAM2Act_Agent:
                     wpt_local, dyn_cam_info, dims=(bs, nc, h, w)
                 )
 
-            out = self._network(
-                pc=pc,
-                img_feat=img_feat,
-                proprio=proprio,
-                lang_emb=lang_goal_embs,
-                img_aug=img_aug,
-                wpt_local=wpt_local if self._network.training else None,
-                rot_x_y=rot_x_y if self.rot_ver == 1 else None,
-                hm_gt=hm_gt,
-            )
+            # with DDP, gradients are exchanged between the GPUs only in the last pass before a step
+            if backprop and not last_pass and isinstance(self._network, DistributedDataParallel):
+                sync_context = self._network.no_sync()
+            else:
+                sync_context = nullcontext()
+
+            with sync_context:
+                out = self._network(
+                    pc=pc,
+                    img_feat=img_feat,
+                    proprio=proprio,
+                    lang_emb=lang_goal_embs,
+                    img_aug=img_aug,
+                    wpt_local=wpt_local if self._network.training else None,
+                    rot_x_y=rot_x_y if self.rot_ver == 1 else None,
+                    hm_gt=hm_gt,
+                )
 
             q_trans, rot_q, grip_q, collision_q, y_q, pts = self.get_q(
                 out, dims=(bs, nc, h, w)
@@ -803,15 +824,18 @@ class SAM2Act_Agent:
                     total_loss = trans_loss
 
 
-            self._optimizer.zero_grad(set_to_none=True)
-            self.scaler.scale(total_loss).backward()
+            if first_pass:
+                self._optimizer.zero_grad(set_to_none=True)
+            # every loss is a mean over the batch, so this gives the mean over all accumulated batches
+            self.scaler.scale(total_loss / self.grad_accum_steps).backward()
 
             # self.scaler.unscale_(self._optimizer)
             # torch.nn.utils.clip_grad_norm_(self._network.parameters(), max_norm=0.1)
 
-            self.scaler.step(self._optimizer)
-            self.scaler.update()
-            self._lr_sched.step()
+            if last_pass:
+                self.scaler.step(self._optimizer)
+                self.scaler.update()
+                self._lr_sched.step()
 
             loss_log = {
                 "total_loss": total_loss.item(),
@@ -823,8 +847,19 @@ class SAM2Act_Agent:
                 "collision_loss": collision_loss.item() if not self.use_memory else None,
                 "lr": self._optimizer.param_groups[0]["lr"],
             }
-            manage_loss_log(self, loss_log, reset_log=reset_log)
             return_out.update(loss_log)
+
+            self._accum_loss_logs.append(loss_log)
+            if last_pass:
+                # one entry per optimizer step: the mean loss over its forward passes
+                step_log = {
+                    key: val
+                    if key == "lr" or val is None
+                    else sum(x[key] for x in self._accum_loss_logs) / self.grad_accum_steps
+                    for key, val in loss_log.items()
+                }
+                manage_loss_log(self, step_log, reset_log=reset_log)
+                self._accum_loss_logs = []
 
         if eval_log:
             with torch.no_grad():
