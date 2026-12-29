@@ -60,7 +60,7 @@ def load_agent(model_path: str, device):
     exp_cfg = default_exp_cfg.get_cfg_defaults()
     mvt_cfg = default_mvt_cfg.get_cfg_defaults()
 
-    if "_plus_" not in model_path:
+    if "_plus_" not in os.path.basename(model_path):
         exp_cfg.merge_from_file(os.path.join(model_folder, "exp_cfg.yaml"))
         mvt_cfg.merge_from_file(os.path.join(model_folder, "mvt_cfg.yaml"))
 

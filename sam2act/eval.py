@@ -232,7 +232,7 @@ def load_agent(
         if exp_cfg_path != None:
             exp_cfg.merge_from_file(exp_cfg_path)
         else:
-            if "_plus_" not in model_path:
+            if "_plus_" not in os.path.basename(model_path):
                 exp_cfg.merge_from_file(os.path.join(model_folder, "exp_cfg.yaml"))
             else:
                 exp_cfg.merge_from_file(os.path.join(model_folder, "exp_cfg_plus.yaml"))
@@ -300,7 +300,7 @@ def load_agent(
             if mvt_cfg_path != None:
                 mvt_cfg.merge_from_file(mvt_cfg_path)
             else:
-                if "_plus_" not in model_path:
+                if "_plus_" not in os.path.basename(model_path):
                     mvt_cfg.merge_from_file(os.path.join(model_folder, "mvt_cfg.yaml"))
                 else:
                     mvt_cfg.merge_from_file(os.path.join(model_folder, "mvt_cfg_plus.yaml"))
