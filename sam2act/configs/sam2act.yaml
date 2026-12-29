@@ -1,7 +1,7 @@
 exp_id: sam2act
 exp_name: test
 wandb: True
-data_source: rlbench
+data_source: rlbench18
 tasks: all
 agent: our
 demo: 100
