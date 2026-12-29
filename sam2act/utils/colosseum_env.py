@@ -227,5 +227,14 @@ class ColosseumEnvProcess:
         return self._call("step", act_result)
 
     def shutdown(self):
-        self._call("shutdown")
+        """Ends the simulator process. Also works after an error, and twice."""
+        if self._process.is_alive():
+            try:
+                self._receive(("shutdown", ()))
+            except RuntimeError:
+                pass  # the process has reported an error or ended before
+            self._process.join(timeout=60)
+            if self._process.is_alive():
+                self._process.kill()
         self._process.join()
+        self._conn.close()

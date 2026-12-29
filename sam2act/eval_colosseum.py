@@ -78,29 +78,31 @@ def eval_perturbation(agent, env, args):
     """:return: the return and the length of every episode"""
     rollout_generator = RolloutGenerator(f"cuda:{args.device}")
     returns, lengths = [], []
-    env.launch()
-    for ep in range(args.start_episode, args.start_episode + args.eval_episodes):
-        agent._network.mvt1.reset_memory_bank()
-        agent._network.mvt2.reset_memory_bank()
-        rollout = list(
-            rollout_generator.generator(
-                step_signal=Value("i", -1),
-                env=env,
-                agent=agent,
-                episode_length=args.episode_length,
-                timesteps=1,
-                eval=True,
-                eval_demo_seed=ep,
-                record_enabled=False,
+    try:
+        env.launch()
+        for ep in range(args.start_episode, args.start_episode + args.eval_episodes):
+            agent._network.mvt1.reset_memory_bank()
+            agent._network.mvt2.reset_memory_bank()
+            rollout = list(
+                rollout_generator.generator(
+                    step_signal=Value("i", -1),
+                    env=env,
+                    agent=agent,
+                    episode_length=args.episode_length,
+                    timesteps=1,
+                    eval=True,
+                    eval_demo_seed=ep,
+                    record_enabled=False,
+                )
             )
-        )
-        returns.append(float(rollout[-1].reward))
-        lengths.append(len(rollout))
-        print(
-            f"Episode {ep} | Score: {returns[-1]} | Episode Length: {lengths[-1]} "
-            f"| Lang Goal: {env._lang_goal}"
-        )
-    env.shutdown()
+            returns.append(float(rollout[-1].reward))
+            lengths.append(len(rollout))
+            print(
+                f"Episode {ep} | Score: {returns[-1]} | Episode Length: {lengths[-1]} "
+                f"| Lang Goal: {env._lang_goal}"
+            )
+    finally:
+        env.shutdown()
     return returns, lengths
 
 
@@ -116,7 +118,10 @@ def read_results(path):
         if not text.endswith("\n") or rows[0] != FIELDS:
             raise ValueError
         results = {}
-        for task, perturbation, _, success_rate, _ in rows[1:]:
+        for task, perturbation, episodes, success_rate, length in rows[1:]:
+            numbers = [int(episodes), float(success_rate), float(length)]
+            if not (task and perturbation and np.all(np.isfinite(numbers))):
+                raise ValueError
             results[(task, perturbation)] = float(success_rate)
         return results
     except ValueError:
@@ -163,10 +168,11 @@ def main(args):
     log_dir = os.path.join(
         args.model_folder, "eval", args.log_name, args.model_name.split(".")[0]
     )
+    results_path = os.path.join(log_dir, "colosseum_results.csv")
+    read_results(results_path)  # stops here if the file of an earlier run is damaged
     os.makedirs(log_dir, exist_ok=True)
     with open(os.path.join(log_dir, "eval_config.yaml"), "w") as fp:
         yaml.dump(args.__dict__, fp)
-    results_path = os.path.join(log_dir, "colosseum_results.csv")
 
     agent = load_agent(
         model_path=os.path.join(args.model_folder, args.model_name),
