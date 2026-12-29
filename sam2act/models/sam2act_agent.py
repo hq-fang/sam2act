@@ -10,7 +10,6 @@ import torch
 import torchvision
 import numpy as np
 import torch.nn as nn
-import bitsandbytes as bnb
 
 from scipy.spatial.transform import Rotation
 from torch.cuda.amp import autocast, GradScaler
@@ -381,6 +380,12 @@ class SAM2Act_Agent:
         self._training = training
         self._device = device
 
+        if not training:
+            # evaluation uses no optimizer, and does not need bitsandbytes
+            self._optimizer = None
+            self._lr_sched = None
+            return
+
         sam_mem_params = []
         upsample_params = []
         
@@ -397,6 +402,8 @@ class SAM2Act_Agent:
 
         if self._optimizer_type == "lamb":
             if self.bnb:
+                import bitsandbytes as bnb
+
                 print("Using 8-Bit Optimizer")
                 self._optimizer = bnb.optim.LAMB(
                     self._network.parameters(),
