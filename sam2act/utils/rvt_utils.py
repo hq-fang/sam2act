@@ -393,6 +393,24 @@ def load_agent(agent_path, agent=None, only_epoch=False):
     return epoch
 
 
+def warn_if_schedule_changed(agent):
+    """
+    A resumed run keeps the learning-rate schedule of the checkpoint. Tell the user if the current
+    settings (bs, grad_accum_steps, number of GPUs, epochs, lr) would give a different one.
+    """
+    lr_sched = agent._lr_sched
+    saved, current = [lr_sched.base_lrs[0]], [agent._lr]
+    if lr_sched.after_scheduler is not None:
+        saved.append(lr_sched.after_scheduler.T_max)
+        current.append(agent.cos_dec_max_step)
+    if saved != current:
+        print(
+            f"WARNING: the checkpoint was trained with [lr, total optimizer steps] = {saved}, "
+            f"the current settings give {current}. The schedule of the checkpoint is used. "
+            "Resume with the same bs, grad_accum_steps, number of GPUs and epochs."
+        )
+
+
 def load_agent_only_model(agent_path, agent=None, only_epoch=False):
     if isinstance(agent, PreprocessAgent2):
         assert not only_epoch

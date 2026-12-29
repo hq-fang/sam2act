@@ -34,6 +34,7 @@ from sam2act.utils.rvt_utils import (
     get_num_feat,
     load_agent,
     load_agent_only_model,
+    warn_if_schedule_changed,
     load_agent_only_model_exclude,
     normalize_data_source,
     resolve_tasks,
@@ -85,26 +86,28 @@ def train(agent, dataset, training_iterations, log_iter, rank=0, node_rank=0, if
         iter_command, disable=(rank != 0), position=0, leave=True
     ):
 
-        raw_batch = next(data_iter)
-        batch = {
-            k: v.to(agent._device)
-            for k, v in raw_batch.items()
-            if type(v) == torch.Tensor
-        }
-        batch["tasks"] = raw_batch["tasks"]
-        batch["lang_goal"] = raw_batch["lang_goal"]
-        update_args = {
-            "step": iteration,
-        }
-        update_args.update(
-            {
-                "replay_sample": batch,
-                "backprop": True,
-                "reset_log": (iteration == 0),
-                "eval_log": False,
+        # an iteration is one optimizer step
+        for _ in range(agent.grad_accum_steps):
+            raw_batch = next(data_iter)
+            batch = {
+                k: v.to(agent._device)
+                for k, v in raw_batch.items()
+                if type(v) == torch.Tensor
             }
-        )
-        return_out = agent.update(**update_args)
+            batch["tasks"] = raw_batch["tasks"]
+            batch["lang_goal"] = raw_batch["lang_goal"]
+            update_args = {
+                "step": iteration,
+            }
+            update_args.update(
+                {
+                    "replay_sample": batch,
+                    "backprop": True,
+                    "reset_log": (iteration == 0),
+                    "eval_log": False,
+                }
+            )
+            return_out = agent.update(**update_args)
 
         if (iteration + 1) % 100 == 0 and rank == 0:
             loss_log = agent.loss_log
@@ -208,7 +211,11 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
     old_exp_cfg_peract_lr = exp_cfg.peract.lr
     old_exp_cfg_exp_id = exp_cfg.exp_id
 
-    exp_cfg.peract.lr *= world_size * exp_cfg.bs
+    if exp_cfg.grad_accum_steps < 1:
+        raise ValueError(f"grad_accum_steps={exp_cfg.grad_accum_steps} must be at least 1")
+    # number of samples per optimizer step
+    total_bs = world_size * exp_cfg.bs * exp_cfg.grad_accum_steps
+    exp_cfg.peract.lr *= total_bs
     # if cmd_args.exp_cfg_opts != "":
     #     exp_cfg.exp_id += f"_{short_name(cmd_args.exp_cfg_opts)}"
     # if cmd_args.mvt_cfg_opts != "":
@@ -221,8 +228,8 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
     # Things to change
     BATCH_SIZE_TRAIN = exp_cfg.bs
     NUM_TRAIN = exp_cfg.demo
-    # to match peract, iterations per epoch
-    TRAINING_ITERATIONS = int(exp_cfg.train_iter // (exp_cfg.bs * world_size))
+    # to match peract, iterations (optimizer steps) per epoch
+    TRAINING_ITERATIONS = int(exp_cfg.train_iter // total_bs)
     EPOCHS = exp_cfg.epochs
     data_source = normalize_data_source(exp_cfg.data_source)
     train_replay_storage_dir, train_data_folder = resolve_train_dataset_source(
@@ -308,6 +315,7 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
             cameras=CAMERAS,
             log_dir=f"{log_dir}/test_run/",
             cos_dec_max_step=EPOCHS * TRAINING_ITERATIONS,
+            grad_accum_steps=exp_cfg.grad_accum_steps,
             use_memory=mvt_cfg.use_memory,
             num_maskmem=mvt_cfg.num_maskmem,
             **exp_cfg.peract,
@@ -352,6 +360,9 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
         if rank == 0:
             print(f"Starting stage two from the stage-one weights in {stage_one_path}")
 
+    if start_epoch > 0 and rank == 0:
+        warn_if_schedule_changed(agent)
+
     dist.barrier()
 
     if exp_cfg.wandb and rank == 0 and node_rank == 0:
@@ -374,6 +385,13 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
 
 
     if rank == 0:
+        if exp_cfg.grad_accum_steps > 1:
+            print(
+                f"Gradient accumulation: {exp_cfg.grad_accum_steps} forward passes of {exp_cfg.bs} samples "
+                f"on each of {world_size} GPUs per optimizer step, total batch size {total_bs}, "
+                f"lr {exp_cfg.peract.lr}, {TRAINING_ITERATIONS} optimizer steps per epoch. "
+                "Progress, logs and schedule count optimizer steps."
+            )
         print("Start training ...", flush=True)
 
     if start_epoch >= end_epoch and rank == 0:

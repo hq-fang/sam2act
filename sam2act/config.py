@@ -13,6 +13,9 @@ _C.exp_id = "def"
 _C.resume = ""
 # bs per device, effective bs is scaled by num device
 _C.bs = 4
+# number of forward passes per optimizer step, 1 means no gradient accumulation
+# effective bs is also scaled by this; epochs, warmup_steps and the lr schedule count optimizer steps
+_C.grad_accum_steps = 1
 _C.epochs = 20
 # number of dataloader workers, >= 0
 _C.num_workers = 0
@@ -30,7 +33,7 @@ _C.wandb = False
 _C.peract = CN()
 _C.peract.lambda_weight_l2 = 1e-6
 # lr should be thought on per sample basis
-# effective lr is multiplied by bs * num_devices
+# effective lr is multiplied by bs * num_devices * grad_accum_steps
 _C.peract.lr = 2.5e-5
 _C.peract.optimizer_type = "lamb"
 _C.peract.warmup_steps = 0

@@ -176,6 +176,18 @@ In this example, we use 8 H100 GPUs on 1 node. Change the `nproc_per_node` and `
 
 The released RLBench checkpoint and the paper use a total batch size of 256 (`bs 8` on 32 GPUs). The command above gives 8 x 8 = 64. To train with the released setting on 8 GPUs, add `bs 32` to `--exp_cfg_opts`. The number of training samples is the same in both cases: `train_iter` is divided by the total batch size.
 
+If a total batch size of 256 does not fit on your GPUs, use gradient accumulation: with `grad_accum_steps N` the optimizer steps once every N forward passes, on the mean gradient of the N batches. For example, on 8 GPUs
+```
+  --exp_cfg_opts "data_source rlbench18 tasks all bs 8 grad_accum_steps 4" \
+```
+runs 64 samples per forward pass and steps the optimizer once every 4 passes, so the total batch size is 256. The learning rate is scaled by this total batch size (3.2e-3, as in the released setting), and `epochs`, `warmup_steps`, the learning-rate schedule, the progress bar and the logged steps all count optimizer steps, one for every N forward passes: 625 per epoch and 56.25K in 90 epochs, which take 4 times as many forward passes (225K). `train_plus.py` has the same option. With mixed precision, a step is counted even if it is skipped: when the gradients of any of the N passes overflow, the weights stay as they are and the loss scale is halved, but the schedule and the logs still move on, as they do without accumulation.
+
+Accumulation gives the gradient of N times as many GPUs with the same `bs`, not that of a larger `bs`: batch normalization in the rotation head only sees the `bs` samples of one forward pass on one GPU. The released run used `bs 8`, so keep `bs 8` and change `grad_accum_steps` to reach 256. The running averages of batch normalization, which are used in evaluation, are updated in every forward pass, so N times per optimizer step.
+
+Two more things differ from one larger batch. In `train_plus.py`, the position encoding of the coarse memory branch depends on the place of a sample in the batch, so two passes with `bs 8` are not exactly one pass with `bs 16`; they match two GPUs with `bs 8`. The random draws (sampling, augmentation, dropout) are also not the same ones, but they follow the same distributions.
+
+When you resume a run, keep `bs`, `grad_accum_steps`, the number of GPUs and `epochs` unchanged. The default is 1 (no accumulation).
+
 ### Training SAM2Act on The Colosseum
 [The Colosseum](https://robot-colosseum.github.io/) trains on 100 demonstrations of each of its 20 tasks without any perturbation; the perturbations are only used for evaluation. Download the [training set](https://huggingface.co/datasets/colosseum/colosseum-challenge/tree/main/training_dataset) and unpack it so that the tasks are under `sam2act/sam2act/data_colosseum/train/<task_name>` (from folder `sam2act/sam2act`):
 ```
