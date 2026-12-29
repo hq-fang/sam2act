@@ -199,10 +199,12 @@ class ColosseumEnvProcess:
         self._lang_goal = "unknown goal"
         self._receive()
 
-    def _receive(self):
+    def _receive(self, message=None):
         try:
+            if message is not None:
+                self._conn.send(message)
             ok, result = self._conn.recv()
-        except EOFError:
+        except (EOFError, ConnectionError):
             self._process.join()
             raise RuntimeError(
                 f"The simulator process ended with exit code {self._process.exitcode}"
@@ -212,8 +214,7 @@ class ColosseumEnvProcess:
         return result
 
     def _call(self, name, *args):
-        self._conn.send((name, args))
-        result, self._lang_goal = self._receive()
+        result, self._lang_goal = self._receive((name, args))
         return result
 
     def launch(self):
