@@ -94,18 +94,19 @@ conda activate sam2act
 
 - **Step 2:** Install PyTorch. Make sure the PyTorch version is compatible with the CUDA version. One recommended version compatible with CUDA 11.8 and PyTorch3D can be installed with the following command. More instructions to install PyTorch can be found [here](https://pytorch.org/).
 ```
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+pip install torch==2.3.1 torchvision==0.18.1 torchaudio==2.3.1 --index-url https://download.pytorch.org/whl/cu118
 ```
-Note that `bitsandbytes==0.38.1`, which `setup.py` installs, cannot be imported next to `triton` 3.3.1, the version that PyTorch 2.7.1 requires (`No module named 'triton.ops'`). It can be imported next to `triton` 2.3.1, the version that PyTorch 2.3.1 requires.
+Without the version numbers, this index gives PyTorch 2.7.1, which requires `triton` 3.3.1. The `bitsandbytes==0.38.1` that `setup.py` installs cannot be imported next to that version (`No module named 'triton.ops'`), but can next to `triton` 2.3.1, which PyTorch 2.3.1 requires.
 
 - **Step 3:** Install PyTorch3D.
 
-The original RVT repository recommends that you can skip this step if you just want to use RVT-2 backbone and its custom Point-Renderer for rendering. If you want to try out RVT backbone or different renderer, PyTorch3D is required. However, we still recommend installing this as there are some nested dependencies that requires PyTorch3D package.
+This step is required: SAM2Act renders with the custom Point-Renderer, but the PerAct code that training and evaluation use imports PyTorch3D.
 
 One recommended version that is compatible with the rest of the library can be installed as follows. Note that this might take some time; the build is faster when `ninja` is installed (`pip install ninja`). For more instructions visit [here](https://github.com/facebookresearch/pytorch3d/blob/main/INSTALL.md).
 ```
-FORCE_CUDA=1 pip install 'git+https://github.com/facebookresearch/pytorch3d.git@stable'
+FORCE_CUDA=1 pip install --no-build-isolation 'git+https://github.com/facebookresearch/pytorch3d.git@stable'
 ```
+Without `--no-build-isolation`, the build cannot find PyTorch.
 
 - **Step 4:** Install CoppeliaSim. PyRep requires version **4.1** of CoppeliaSim. Download and unzip CoppeliaSim: 
 - [Ubuntu 16.04](https://downloads.coppeliarobotics.com/previousVersions/V4_1_0/CoppeliaSim_Player_V4_1_0_Ubuntu16_04.tar.xz)
