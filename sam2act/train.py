@@ -355,12 +355,11 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
     if rank == 0:
         print("Start training ...", flush=True)
 
-    i = start_epoch
-    log_iter = 0
-    while True:
-        if i == end_epoch:
-            break
+    if start_epoch >= end_epoch and rank == 0:
+        print(f"Nothing to train: the checkpoint is at epoch {start_epoch - 1} and epochs is {end_epoch}")
 
+    log_iter = 0
+    for i in range(start_epoch, end_epoch):
         if rank == 0:
             print(f"Rank [{rank}], Epoch [{i}]: Training on train dataset")
 
@@ -373,7 +372,6 @@ def experiment(cmd_args, devices, rank, node_rank, world_size):
             # TODO: add logic to only save some models
             save_agent(agent, f"{log_dir}/model_{i}.pth", i)
             save_agent(agent, f"{log_dir}/model_last.pth", i)
-        i += 1
         log_iter += TRAINING_ITERATIONS
 
     if rank == 0:
