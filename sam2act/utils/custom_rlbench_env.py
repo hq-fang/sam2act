@@ -11,6 +11,8 @@ from sam2act.libs.peract.helpers.demo_loading_utils import keypoint_discovery
 class CustomMultiTaskRLBenchEnv2(CustomMultiTaskRLBenchEnv):
     def __init__(self, *args, **kwargs):
         super(CustomMultiTaskRLBenchEnv2, self).__init__(*args, **kwargs)
+        self._demo = None
+        self._demo_index = None
 
     def reset(self) -> dict:
         super().reset()
@@ -34,6 +36,7 @@ class CustomMultiTaskRLBenchEnv2(CustomMultiTaskRLBenchEnv):
         )[0]
 
         self._demo = d
+        self._demo_index = i
         self._task.set_variation(d.variation_number)
         desc, obs = self._task.reset_to_demo(d)
         self._lang_goal = desc[0]
@@ -51,19 +54,25 @@ class CustomMultiTaskRLBenchEnv2(CustomMultiTaskRLBenchEnv):
 
     def get_ground_truth_action(self, i):
         """
-        :param i: index of the stored episode that reset_to_demo was called with
+        :param i: index of the stored episode, the one that reset_to_demo was
+            called with last
         :return: the keyframe actions of that episode, as used for training:
             gripper pose, gripper open, ignore collisions
         """
-        return [
-            np.concatenate(
-                [
-                    self._demo[k].gripper_pose,
-                    [
-                        float(self._demo[k].gripper_open),
-                        float(self._demo[k - 1].ignore_collisions),
-                    ],
-                ]
+        if self._demo is None or i != self._demo_index:
+            raise ValueError(
+                f"Call reset_to_demo({i}) first, the current episode is {self._demo_index}"
             )
-            for k in keypoint_discovery(self._demo)
-        ]
+        actions = []
+        for keypoint in keypoint_discovery(self._demo):
+            obs_tp1 = self._demo[keypoint]
+            obs_tm1 = self._demo[max(0, keypoint - 1)]
+            actions.append(
+                np.concatenate(
+                    [
+                        obs_tp1.gripper_pose,
+                        [float(obs_tp1.gripper_open), float(obs_tm1.ignore_collisions)],
+                    ]
+                )
+            )
+        return actions

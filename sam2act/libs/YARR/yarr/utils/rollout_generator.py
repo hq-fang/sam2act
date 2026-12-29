@@ -28,6 +28,8 @@ class RolloutGenerator(object):
             # get ground-truth action sequence
             if replay_ground_truth:
                 actions = env.get_ground_truth_action(eval_demo_seed)
+                if len(actions) == 0:
+                    raise ValueError(f"No ground-truth actions for episode {eval_demo_seed}")
         else:
             obs = env.reset()
         agent.reset()
