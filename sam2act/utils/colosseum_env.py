@@ -26,9 +26,15 @@ from rlbench.backend.const import EPISODES_FOLDER, LOW_DIM_PICKLE, VARIATIONS_FO
 
 from sam2act.utils.custom_rlbench_env import CustomMultiTaskRLBenchEnv2
 
-# Four of the benchmark's task configs compute a seed with "${eval: ...}". The
-# benchmark's own tools register this resolver in the same way.
-OmegaConf.register_new_resolver("eval", eval, replace=True)
+
+def _add(expression):
+    return sum(int(term) for term in str(expression).split("+"))
+
+
+# Four of the benchmark's task configs compute a seed with "${eval: '42 + 1'}". The
+# benchmark's own tools register Python's eval for it; an addition is all it takes.
+if not OmegaConf.has_resolver("eval"):
+    OmegaConf.register_new_resolver("eval", _add)
 
 NO_PERTURBATION = "no_variations"
 
@@ -241,10 +247,10 @@ class ColosseumEnvProcess:
         """Ends the simulator process. Also works after an error, and twice."""
         if self._process.is_alive():
             try:
-                self._receive(("shutdown", ()))
-            except RuntimeError:
-                pass  # the process has reported an error or ended before
-            self._process.join(timeout=60)
+                self._conn.send(("shutdown", ()))
+                self._process.join(timeout=60)
+            except ConnectionError:
+                pass  # the process has ended in the meantime
             if self._process.is_alive():
                 self._process.kill()
         self._process.join()

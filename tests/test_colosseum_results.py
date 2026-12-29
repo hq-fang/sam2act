@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 import sam2act  # noqa: F401  (adds the vendored libraries to the path)
 
@@ -95,3 +96,69 @@ def test_the_simulator_is_shut_down_after_an_error(fails_at):
     with pytest.raises(RuntimeError, match="failed at " + fails_at):
         module.eval_perturbation(agent, env, module.get_parser().parse_args(args))
     assert calls[-1] == "shutdown" and calls.count("shutdown") == 1
+
+
+@pytest.fixture
+def finished_run(tmp_path, monkeypatch):
+    """a run of open_drawer without a simulator and a model; returns its caller"""
+    evaluated = []
+    monkeypatch.setattr(
+        module, "load_agent", lambda **k: SimpleNamespace(eval=int, load_clip=int)
+    )
+    monkeypatch.setattr(module, "ColosseumEnvProcess", lambda **k: SimpleNamespace(**k))
+
+    def eval_perturbation(agent, env, args):
+        evaluated.append((env.task, env.perturbation))
+        return [100.0] * args.eval_episodes, [3] * args.eval_episodes
+
+    monkeypatch.setattr(module, "eval_perturbation", eval_perturbation)
+
+    def run(*options, tasks=("open_drawer",)):
+        evaluated.clear()
+        args = ["--model-folder", str(tmp_path), "--model-name", "model_89.pth"]
+        args += ["--log-name", "x", "--perturbations", "no_variations", "table_color"]
+        module.main(module.get_parser().parse_args([*args, *options, "--tasks", *tasks]))
+        return list(evaluated)
+
+    run.log_dir = tmp_path / "eval" / "x" / "model_89"
+    assert len(run("--eval-episodes", "5")) == 2
+    return run
+
+
+def test_the_same_protocol_continues_a_run(finished_run):
+    assert finished_run("--eval-episodes", "5") == []
+    added = finished_run("--eval-episodes", "5", tasks=("open_drawer", "hockey"))
+    assert added == [("hockey", "no_variations"), ("hockey", "table_color")]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ("--eval-episodes", "25"),
+        ("--eval-episodes", "5", "--start-episode", "5"),
+        ("--eval-episodes", "5", "--episode-length", "10"),
+        ("--eval-episodes", "5", "--perturbation-sampling", "per_episode"),
+        ("--eval-episodes", "5", "--perturbation-seed", "55"),
+        ("--eval-episodes", "5", "--eval-datafolder", "other"),
+        ("--eval-episodes", "5", "--model-name", "model_89.old.pth"),
+    ],
+)
+def test_another_protocol_is_refused(finished_run, options):
+    files = {p: p.read_text() for p in finished_run.log_dir.iterdir()}
+    with pytest.raises(ValueError, match="another protocol"):
+        finished_run(*options)
+    assert files == {p: p.read_text() for p in finished_run.log_dir.iterdir()}
+
+
+def test_results_without_a_recorded_protocol_are_refused(finished_run):
+    (finished_run.log_dir / "eval_config.yaml").unlink()
+    with pytest.raises(ValueError, match="another protocol"):
+        finished_run("--eval-episodes", "5")
+
+
+def test_rows_with_another_number_of_episodes_are_refused(finished_run):
+    config_path = finished_run.log_dir / "eval_config.yaml"
+    config = yaml.safe_load(config_path.read_text())
+    config_path.write_text(yaml.dump({**config, "eval_episodes": 25}))
+    with pytest.raises(ValueError, match="episodes in the results"):
+        finished_run("--eval-episodes", "25")
