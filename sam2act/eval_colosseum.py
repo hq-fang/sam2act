@@ -19,7 +19,7 @@ from sam2act.libs.peract.helpers import utils
 from sam2act.utils.colosseum_env import (
     NO_PERTURBATION,
     PERTURBATIONS,
-    ColosseumRLBenchEnv,
+    ColosseumEnvProcess,
     get_colosseum_tasks,
     get_perturbations,
 )
@@ -169,9 +169,9 @@ def main(args):
             if (task, name) in read_results(results_path):
                 print(f"[Evaluation] {task} | {name} is already in {results_path}")
                 continue
-            env = ColosseumRLBenchEnv(
-                task,
-                name,
+            env = ColosseumEnvProcess(
+                task=task,
+                perturbation=name,
                 observation_config=utils.create_obs_config(
                     CAMERAS,
                     [IMAGE_SIZE, IMAGE_SIZE],
@@ -188,7 +188,6 @@ def main(args):
                 time_in_state=True,
                 record_every_n=-1,
             )
-            env.eval = True
             returns, lengths = eval_perturbation(agent, env, args)
             write_header = not os.path.exists(results_path)
             with open(results_path, "a") as fp:

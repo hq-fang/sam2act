@@ -6,8 +6,10 @@ package (https://github.com/robot-colosseum/robot-colosseum), which has to be
 installed next to the RLBench and PyRep versions of this repository.
 """
 import json
+import multiprocessing
 import os
 import pickle
+import traceback
 
 import numpy as np
 from omegaconf import OmegaConf
@@ -160,3 +162,69 @@ class ColosseumRLBenchEnv(CustomMultiTaskRLBenchEnv2):
         self._episode_index += 1
         self._recorded_images.clear()
         return self._previous_obs_dict
+
+
+def _run_env(conn, kwargs):
+    try:
+        env = ColosseumRLBenchEnv(**kwargs)
+        env.eval = True
+        conn.send((True, None))
+        while True:
+            name, args = conn.recv()
+            result = getattr(env, name)(*args)
+            conn.send((True, (result, env._lang_goal)))
+            if name == "shutdown":
+                break
+    except Exception:
+        conn.send((False, traceback.format_exc()))
+
+
+class ColosseumEnvProcess:
+    """
+    ColosseumRLBenchEnv in a process of its own, with the methods that a rollout
+    needs. CoppeliaSim is not safe to launch a second time in the same process,
+    and every combination of task and perturbation needs a new launch.
+    """
+
+    active_task_id = 0
+
+    def __init__(self, **kwargs):
+        context = multiprocessing.get_context("spawn")
+        self._conn, child_conn = context.Pipe()
+        self._process = context.Process(
+            target=_run_env, args=(child_conn, kwargs), daemon=True
+        )
+        self._process.start()
+        child_conn.close()
+        self._lang_goal = "unknown goal"
+        self._receive()
+
+    def _receive(self):
+        try:
+            ok, result = self._conn.recv()
+        except EOFError:
+            self._process.join()
+            raise RuntimeError(
+                f"The simulator process ended with exit code {self._process.exitcode}"
+            ) from None
+        if not ok:
+            raise RuntimeError(f"Error in the simulator process:\n{result}")
+        return result
+
+    def _call(self, name, *args):
+        self._conn.send((name, args))
+        result, self._lang_goal = self._receive()
+        return result
+
+    def launch(self):
+        return self._call("launch")
+
+    def reset_to_demo(self, i):
+        return self._call("reset_to_demo", i)
+
+    def step(self, act_result):
+        return self._call("step", act_result)
+
+    def shutdown(self):
+        self._call("shutdown")
+        self._process.join()
