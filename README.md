@@ -96,12 +96,13 @@ conda activate sam2act
 ```
 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
 ```
+Note that `bitsandbytes==0.38.1`, which `setup.py` installs, cannot be imported next to `triton` 3.3.1, the version that PyTorch 2.7.1 requires (`No module named 'triton.ops'`). It can be imported next to `triton` 2.3.1, the version that PyTorch 2.3.1 requires.
 
 - **Step 3:** Install PyTorch3D.
 
 The original RVT repository recommends that you can skip this step if you just want to use RVT-2 backbone and its custom Point-Renderer for rendering. If you want to try out RVT backbone or different renderer, PyTorch3D is required. However, we still recommend installing this as there are some nested dependencies that requires PyTorch3D package.
 
-One recommended version that is compatible with the rest of the library can be installed as follows. Note that this might take some time. For more instructions visit [here](https://github.com/facebookresearch/pytorch3d/blob/main/INSTALL.md).
+One recommended version that is compatible with the rest of the library can be installed as follows. Note that this might take some time; the build is faster when `ninja` is installed (`pip install ninja`). For more instructions visit [here](https://github.com/facebookresearch/pytorch3d/blob/main/INSTALL.md).
 ```
 FORCE_CUDA=1 pip install 'git+https://github.com/facebookresearch/pytorch3d.git@stable'
 ```
@@ -142,16 +143,11 @@ pip install -e sam2act/libs/peract_colab
 pip install -e sam2act/libs/point-renderer
 ``` 
 
-You may also want to upgrade some packages if there is any error:
-```
-pip install --upgrade hydra-core
-``` 
- 
 - **Step 6:** Download SAM2 weights and dataset.
-    - Before starting, download SAM2 pretrained weights for loading SAM2Act using the following command.
+    - Before starting, download the SAM2 pretrained weights that SAM2Act loads (`sam2.1_hiera_base_plus.pt`) using the following command. To download all SAM2 and SAM2.1 weights instead, run `bash download_ckpts.sh` in the same folder.
     ```
     cd sam2act/mvt/sam2_train/checkpoints
-    download_ckpts.sh
+    curl -L -O https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_base_plus.pt
     ``` 
 
     - For experiments on RLBench, we use [pre-generated dataset](https://drive.google.com/drive/folders/0B2LlLwoO3nfZfkFqMEhXWkxBdjJNNndGYl9uUDQwS1pfNkNHSzFDNGwzd1NnTmlpZXR1bVE?resourcekey=0-jRw5RaXEYRLe2W6aNrNFEQ) provided by [PerAct](https://github.com/peract/peract#download). If downloading from Google Drive encounters any limits, we also provide a mirror of the same dataset in [Hugging Face](https://huggingface.co/datasets/hqfang/rlbench-18-tasks). Please download and place them under `sam2act/sam2act/data/xxx` where `xxx` is either `train`, `test`, or `val`.  
